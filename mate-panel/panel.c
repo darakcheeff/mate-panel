@@ -1218,10 +1218,15 @@ panel_receive_dnd_data (PanelWidget      *panel,
 	const guchar *data;
 	gboolean      success = FALSE;
 
+	if (!GDK_IS_DRAG_CONTEXT (context))
+		return;
+
 	if (panel_lockdown_get_locked_down ()) {
 		gtk_drag_finish (context, FALSE, FALSE, time_);
 		return;
 	}
+
+	g_object_ref (context);
 
 	data = gtk_selection_data_get_data (selection_data);
 
@@ -1252,7 +1257,9 @@ panel_receive_dnd_data (PanelWidget      *panel,
 		break;
 	case TARGET_APPLET:
 		if (!gtk_selection_data_get_data (selection_data)) {
-			gtk_drag_finish (context, FALSE, FALSE, time_);
+			if (GDK_IS_DRAG_CONTEXT (context))
+				gtk_drag_finish (context, FALSE, FALSE, time_);
+			g_object_unref (context);
 			return;
 		}
 		if (panel_profile_id_lists_are_writable ()) {
@@ -1271,11 +1278,15 @@ panel_receive_dnd_data (PanelWidget      *panel,
 					      gdk_drag_context_get_selected_action (context));
 		break;
 	default:
-		gtk_drag_finish (context, FALSE, FALSE, time_);
+		if (GDK_IS_DRAG_CONTEXT (context))
+			gtk_drag_finish (context, FALSE, FALSE, time_);
+		g_object_unref (context);
 		return;
 	}
 
-	gtk_drag_finish (context, success, FALSE, time_);
+	if (GDK_IS_DRAG_CONTEXT (context))
+		gtk_drag_finish (context, success, FALSE, time_);
+	g_object_unref (context);
 }
 
 static void
@@ -1296,7 +1307,8 @@ drag_data_recieved_cb (GtkWidget	*widget,
 	   know this is an ok drop site and the info that got passed
 	   to us is bogus (it's always 0 in fact) */
 	if (!panel_check_dnd_target_data (widget, context, &info, NULL)) {
-		gtk_drag_finish (context, FALSE, FALSE, time);
+		if (GDK_IS_DRAG_CONTEXT (context))
+			gtk_drag_finish (context, FALSE, FALSE, time);
 		return;
 	}
 

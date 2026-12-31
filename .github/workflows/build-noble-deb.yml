@@ -1,0 +1,51 @@
+name: Build Noble DEB and Release
+
+on:
+  push:
+    branches: [noble-fix]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-deb:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Enable deb-src and install build dependencies
+        run: |
+          sudo sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y devscripts debhelper quilt build-essential
+          sudo DEBIAN_FRONTEND=noninteractive apt-get build-dep -y mate-panel
+
+      - name: Fetch Ubuntu 24.04 mate-panel source and apply patches
+        run: |
+          mkdir -p /tmp/debbuild
+          cd /tmp/debbuild
+          apt-get source mate-panel
+          SRC_DIR=$(find . -maxdepth 1 -type d -name 'mate-panel-*' | head -n 1)
+          cd "$SRC_DIR"
+          mkdir -p debian/patches
+          cp "${GITHUB_WORKSPACE}/patches/0001-noble-fixes.patch" debian/patches/9999-noble-fixes.patch
+          echo "9999-noble-fixes.patch" >> debian/patches/series
+          DEBFULLNAME="darakcheeff" DEBEMAIL="darakcheeff@users.noreply.github.com" \
+            dch --newversion "1.27.1-2build3+fix1" --distribution noble \
+            "Guard gtk_drag_finish calls with GDK_IS_DRAG_CONTEXT and ref drag context during DnD handling"
+          DEB_BUILD_OPTIONS=nocheck dpkg-buildpackage -us -uc -b -j$(nproc)
+          mkdir -p "${GITHUB_WORKSPACE}/dist"
+          cp /tmp/debbuild/*.deb "${GITHUB_WORKSPACE}/dist/"
+          ls -lh "${GITHUB_WORKSPACE}/dist/"
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v1.27.1-noble-fix1"
+          gh release delete "$TAG" --yes 2>/dev/null || true
+          gh release create "$TAG" dist/*.deb \
+            --title "MATE Panel 1.27.1-2build3+fix1 (Ubuntu 24.04 / Linux Mint 22)" \
+            --notes "Guards gtk_drag_finish() with GDK_IS_DRAG_CONTEXT() and holds a reference on GdkDragContext during panel DnD handling to prevent SIGSEGV crashes."

@@ -221,7 +221,8 @@ drag_data_received_cb (GtkWidget        *widget,
 		g_clear_error (&error);
 	}
 
-	gtk_drag_finish (context, TRUE, FALSE, time);
+	if (GDK_IS_DRAG_CONTEXT (context))
+		gtk_drag_finish (context, TRUE, FALSE, time);
 }
 
 static void

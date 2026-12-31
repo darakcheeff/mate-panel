@@ -1700,7 +1700,8 @@ entry_drag_data_received (GtkEditable      *entry,
 	uris = g_uri_list_extract_uris ((const char *)gtk_selection_data_get_data (selection_data));
 
 	if (!uris) {
-		gtk_drag_finish (context, FALSE, FALSE, time);
+		if (GDK_IS_DRAG_CONTEXT (context))
+			gtk_drag_finish (context, FALSE, FALSE, time);
 		return;
 	}
 
@@ -1719,7 +1720,8 @@ entry_drag_data_received (GtkEditable      *entry,
 	}
 
 	g_strfreev (uris);
-	gtk_drag_finish (context, TRUE, FALSE, time);
+	if (GDK_IS_DRAG_CONTEXT (context))
+		gtk_drag_finish (context, TRUE, FALSE, time);
 }
 
 static void

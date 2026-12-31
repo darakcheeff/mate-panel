@@ -1,0 +1,112 @@
+diff --git a/mate-panel/drawer.c b/mate-panel/drawer.c
+index 0963466..b0f7b92 100644
+--- a/mate-panel/drawer.c
++++ b/mate-panel/drawer.c
+@@ -237,7 +237,8 @@ drag_data_received_cb (GtkWidget          *widget,
+     PanelWidget *panel_widget;
+ 
+     if (!panel_check_dnd_target_data (widget, context, &info, NULL)) {
+-        gtk_drag_finish (context, FALSE, FALSE, time_);
++        if (GDK_IS_DRAG_CONTEXT (context))
++            gtk_drag_finish (context, FALSE, FALSE, time_);
+         return;
+     }
+ 
+diff --git a/mate-panel/launcher.c b/mate-panel/launcher.c
+index 352968d..c9b95f4 100644
+--- a/mate-panel/launcher.c
++++ b/mate-panel/launcher.c
+@@ -221,7 +221,8 @@ drag_data_received_cb (GtkWidget        *widget,
+ 		g_clear_error (&error);
+ 	}
+ 
+-	gtk_drag_finish (context, TRUE, FALSE, time);
++	if (GDK_IS_DRAG_CONTEXT (context))
++		gtk_drag_finish (context, TRUE, FALSE, time);
+ }
+ 
+ static void
+diff --git a/mate-panel/panel-run-dialog.c b/mate-panel/panel-run-dialog.c
+index e426cd5..7a4493c 100644
+--- a/mate-panel/panel-run-dialog.c
++++ b/mate-panel/panel-run-dialog.c
+@@ -1700,7 +1700,8 @@ entry_drag_data_received (GtkEditable      *entry,
+ 	uris = g_uri_list_extract_uris ((const char *)gtk_selection_data_get_data (selection_data));
+ 
+ 	if (!uris) {
+-		gtk_drag_finish (context, FALSE, FALSE, time);
++		if (GDK_IS_DRAG_CONTEXT (context))
++			gtk_drag_finish (context, FALSE, FALSE, time);
+ 		return;
+ 	}
+ 
+@@ -1719,7 +1720,8 @@ entry_drag_data_received (GtkEditable      *entry,
+ 	}
+ 
+ 	g_strfreev (uris);
+-	gtk_drag_finish (context, TRUE, FALSE, time);
++	if (GDK_IS_DRAG_CONTEXT (context))
++		gtk_drag_finish (context, TRUE, FALSE, time);
+ }
+ 
+ static void
+diff --git a/mate-panel/panel.c b/mate-panel/panel.c
+index 49e10b2..fd3c0af 100644
+--- a/mate-panel/panel.c
++++ b/mate-panel/panel.c
+@@ -1218,11 +1218,16 @@ panel_receive_dnd_data (PanelWidget      *panel,
+ 	const guchar *data;
+ 	gboolean      success = FALSE;
+ 
++	if (!GDK_IS_DRAG_CONTEXT (context))
++		return;
++
+ 	if (panel_lockdown_get_locked_down ()) {
+ 		gtk_drag_finish (context, FALSE, FALSE, time_);
+ 		return;
+ 	}
+ 
++	g_object_ref (context);
++
+ 	data = gtk_selection_data_get_data (selection_data);
+ 
+ 	switch (info) {
+@@ -1252,7 +1257,9 @@ panel_receive_dnd_data (PanelWidget      *panel,
+ 		break;
+ 	case TARGET_APPLET:
+ 		if (!gtk_selection_data_get_data (selection_data)) {
+-			gtk_drag_finish (context, FALSE, FALSE, time_);
++			if (GDK_IS_DRAG_CONTEXT (context))
++				gtk_drag_finish (context, FALSE, FALSE, time_);
++			g_object_unref (context);
+ 			return;
+ 		}
+ 		if (panel_profile_id_lists_are_writable ()) {
+@@ -1271,11 +1278,15 @@ panel_receive_dnd_data (PanelWidget      *panel,
+ 					      gdk_drag_context_get_selected_action (context));
+ 		break;
+ 	default:
+-		gtk_drag_finish (context, FALSE, FALSE, time_);
++		if (GDK_IS_DRAG_CONTEXT (context))
++			gtk_drag_finish (context, FALSE, FALSE, time_);
++		g_object_unref (context);
+ 		return;
+ 	}
+ 
+-	gtk_drag_finish (context, success, FALSE, time_);
++	if (GDK_IS_DRAG_CONTEXT (context))
++		gtk_drag_finish (context, success, FALSE, time_);
++	g_object_unref (context);
+ }
+ 
+ static void
+@@ -1296,7 +1307,8 @@ drag_data_recieved_cb (GtkWidget	*widget,
+ 	   know this is an ok drop site and the info that got passed
+ 	   to us is bogus (it's always 0 in fact) */
+ 	if (!panel_check_dnd_target_data (widget, context, &info, NULL)) {
+-		gtk_drag_finish (context, FALSE, FALSE, time);
++		if (GDK_IS_DRAG_CONTEXT (context))
++			gtk_drag_finish (context, FALSE, FALSE, time);
+ 		return;
+ 	}
+ 

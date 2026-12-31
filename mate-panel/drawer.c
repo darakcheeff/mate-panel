@@ -237,7 +237,8 @@ drag_data_received_cb (GtkWidget          *widget,
     PanelWidget *panel_widget;
 
     if (!panel_check_dnd_target_data (widget, context, &info, NULL)) {
-        gtk_drag_finish (context, FALSE, FALSE, time_);
+        if (GDK_IS_DRAG_CONTEXT (context))
+            gtk_drag_finish (context, FALSE, FALSE, time_);
         return;
     }
 
